@@ -230,6 +230,7 @@ function showResult() {
   const frT = TYPES.find(x => x.code === fr.t);
   const barnum = buildBarnum(r, t);
   const career = CAREER_BY_TYPE[t.code] || CAREER_BY_TYPE.INFP;
+  const ex = STAGE_EXTRA[t.code][tier];
   show('result-page');
   const scroll = document.getElementById('result-scroll');
   const srcWord = tier === 'high' ? '已然通透' : tier === 'mid' ? '正在成长' : '蓄力待发';
@@ -268,14 +269,15 @@ function showResult() {
 
     <div class="sec fade-enter" style="animation-delay:0.13s">
       <div class="sec-title">适合你的岗位</div>
-      <div class="sec-sub">按 ${t.code} 的天赋结构，以及你现在的阶位给出</div>
+      <div class="sec-sub">${t.code} 的天赋 × 你现在的「${TIER[tier].name}」阶段 · 换个阶段，方向会不一样</div>
       <div class="card career-card">
+        <div class="stage-role-tag">你现在适合的方向</div>
         <div class="career-jobs">
-          ${career.jobs.map(j => `<span class="cj-item">${j}</span>`).join('')}
+          ${ex.jobs.map(j => `<span class="cj-item">${j}</span>`).join('')}
         </div>
         <div class="career-block">
-          <div class="cb-label">为什么适合</div>
-          <p class="cb-text">${career.fit}</p>
+          <div class="cb-label">为什么是这些</div>
+          <p class="cb-text">${ex.jobWhy}</p>
         </div>
         <div class="career-block">
           <div class="cb-label">适合你的环境</div>
@@ -403,24 +405,25 @@ function showResult() {
 
     <div class="sec fade-enter" style="animation-delay:0.41s">
       <div class="sec-title">优势与盲点</div>
+      <div class="sec-sub">以你「${TIER[tier].name}」的状态看，优势与盲点都是此刻的版本</div>
       <div class="sb-grid">
         <div class="card">
-          <div class="card-title">✦ 你的核心优势</div>
-          <div class="tag-wrap">${t.strengths.map(x => `<span class="tag-s good">${x}</span>`).join('')}</div>
+          <div class="card-title">✦ 你现在的核心优势</div>
+          <div class="tag-wrap">${ex.strengths.map(x => `<span class="tag-s good">${x}</span>`).join('')}</div>
         </div>
         <div class="card">
-          <div class="card-title">◇ 你的成长盲点</div>
-          <div class="tag-wrap">${t.blindspots.map(x => `<span class="tag-s bad">${x}</span>`).join('')}</div>
+          <div class="card-title">◇ 你现在该警惕的盲点</div>
+          <div class="tag-wrap">${ex.blinds.map(x => `<span class="tag-s bad">${x}</span>`).join('')}</div>
         </div>
       </div>
     </div>
 
     <div class="sec fade-enter" style="animation-delay:0.45s">
-      <div class="sec-title">通往已觉醒的路径</div>
-      <div class="sec-sub">类型通用 · 长期方向</div>
+      <div class="sec-title">你这一阶的成长路径</div>
+      <div class="sec-sub">${t.code} × ${TIER[tier].name} 专属 · 走完这一步，就离下一阶更近</div>
       <div class="card">
         <div class="growth-list">
-          ${t.growth.map(g => `<div class="growth-item"><span class="growth-num"></span><span class="growth-txt">${g}</span></div>`).join('')}
+          ${ex.growth.map(g => `<div class="growth-item"><span class="growth-num"></span><span class="growth-txt">${g}</span></div>`).join('')}
         </div>
       </div>
     </div>
@@ -428,7 +431,7 @@ function showResult() {
     <div class="sec fade-enter" style="animation-delay:0.49s">
       <div class="sec-title">写给你的话</div>
       <div class="golden-box">
-        <div class="golden-quote">${t.quote}</div>
+        <div class="golden-quote">${ex.quote}</div>
         <div class="golden-src">—— 致${srcWord}的 ${t.code}</div>
       </div>
     </div>
