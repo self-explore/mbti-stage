@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MBTI 心智阶位 · Demo 预览</title>
+  <link rel="stylesheet" href="style.css?v=20261202">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <style>
+    /* ===== demo 预览配置工具（独立于正式页，不写入 style.css） ===== */
+    .demo-fab{
+      position:fixed;right:16px;bottom:18px;z-index:9999;
+      width:46px;height:46px;border-radius:50%;
+      border:1px solid rgba(255,255,255,.55);
+      background:rgba(79,127,196,.94);color:#fff;
+      font-size:22px;line-height:44px;text-align:center;
+      cursor:pointer;box-shadow:0 6px 20px rgba(40,70,120,.28);
+    }
+    .demo-panel{
+      position:fixed;right:16px;bottom:74px;z-index:9999;
+      width:264px;padding:14px 14px 12px;
+      background:rgba(255,255,255,.98);border:1px solid #dfe7f2;border-radius:14px;
+      box-shadow:0 12px 34px rgba(40,70,120,.20);
+      font-family:"Noto Sans SC",sans-serif;display:none;
+    }
+    .demo-panel.open{display:block}
+    .demo-panel-h{
+      display:flex;align-items:center;justify-content:space-between;
+      font-size:13px;font-weight:700;color:#3d5f92;margin-bottom:10px;
+    }
+    .demo-panel-h button{border:0;background:none;font-size:18px;color:#8aa0bd;cursor:pointer;line-height:1}
+    .demo-panel label{display:block;font-size:11px;color:#6b7f99;margin:9px 0 4px}
+    .demo-panel select,.demo-panel input{
+      width:100%;box-sizing:border-box;height:32px;padding:0 8px;
+      border:1px solid #d8e1ee;border-radius:8px;background:#fff;
+      font-size:13px;color:#344;outline:none;
+    }
+    .demo-panel input::placeholder{color:#aab7c8}
+    .demo-apply{
+      width:100%;height:34px;margin-top:12px;border:0;border-radius:9px;
+      background:#4f7fc4;color:#fff;font-size:13px;font-weight:600;cursor:pointer;
+    }
+    .demo-tip{font-size:11px;color:#7e8fa6;margin-top:8px;line-height:1.5}
+    .demo-bar{
+      max-width:640px;margin:0 auto 14px;padding:8px 12px;
+      font-size:12px;color:#6b7f99;text-align:center;line-height:1.6;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 背景光晕装饰（与正式页一致） -->
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+
+  <!-- 直接渲染结果页 -->
+  <div id="result-page" class="screen active">
+    <div class="result-scroll" id="result-scroll"></div>
+  </div>
+
+  <!-- Demo 配置工具：右下角齿轮，点开可现场切换；?bare=1 可整体隐藏（截图用） -->
+  <button class="demo-fab" id="demoFab" onclick="demoTogglePanel()" title="预览配置">⚙</button>
+  <div class="demo-panel" id="demoPanel">
+    <div class="demo-panel-h">预览配置<button onclick="demoTogglePanel()">×</button></div>
+    <label>MBTI 类型</label>
+    <select id="demoType"></select>
+    <label>心智阶位</label>
+    <select id="demoStage">
+      <option value="low">低阶 · 未觉醒</option>
+      <option value="mid">中阶 · 觉醒中</option>
+      <option value="high">高阶 · 已觉醒</option>
+    </select>
+    <label>成熟度分数（留空用默认）</label>
+    <input id="demoScore" type="number" min="1" max="100" placeholder="如 68">
+    <button class="demo-apply" onclick="demoApply()">生成预览</button>
+    <div class="demo-tip" id="demoTip"></div>
+  </div>
+
+  <script src="data-types.js?v=20261202"></script>
+  <script src="data-questions.js?v=20261202"></script>
+  <script src="data-barnum.js?v=20261202"></script>
+  <script src="data-career.js?v=20261202"></script>
+  <script src="data-friend.js?v=20261202"></script>
+  <script src="data-stage-extra.js?v=20261202"></script>
+  <script src="app.js?v=20261202"></script>
+  <script>
+  // ============================================================
+  //  Demo：用 URL 参数直接出「某 MBTI × 某阶位」的完整结果页
+  //  参数（大小写不敏感）：
+  //    t / type / code   = INTJ … ESFP（16 型），默认 INFP
+  //    s / stage / m     = high / mid / low（也支持 高/中/低、高阶/中阶/低阶、已觉醒/觉醒中/未觉醒）
+  //    score / pct       = 成熟度分数 1-100，给了会覆盖阶位默认分并反推阶位
+  //    bare=1            = 隐藏右下角配置工具（截图用）
+  //  例：demo.html?t=INFP&s=high
+  //      demo.html?t=ENTJ&s=低&score=58
+  //      demo.html?t=INTJ&s=mid&bare=1
+  // ============================================================
+  (function () {
+    var P = new URLSearchParams(location.search);
+    function pick(keys) {
+      for (var i = 0; i < keys.length; i++) {
+        var v = P.get(keys[i]);
+        if (v !== null && v !== '') return v;
+      }
+      return null;
+    }
+    function normStage(v) {
+      v = (v || '').trim().toLowerCase();
+      if (['high','h','3','高','高阶','已觉醒','觉醒'].indexOf(v) >= 0) return 'high';
+      if (['low','l','1','低','低阶','未觉醒'].indexOf(v) >= 0) return 'low';
+      return 'mid';
+    }
+    function hash(s) {
+      var h = 2166136261;
+      for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return h >>> 0;
+    }
+
+    // --- 解析参数 ---
+    var rawCode = (pick(['t','type','code']) || 'INFP').toUpperCase();
+    var code = /^[A-Z]{4}$/.test(rawCode) ? rawCode : 'INFP';
+    var t = TYPES.find(function (x) { return x.code === code; })
+         || TYPES.find(function (x) { return x.code === 'INFP'; })
+         || TYPES[0];
+    code = t.code;
+
+    var tier = normStage(pick(['s','stage','m','tier']) || 'mid');
+    var rawScore = pick(['score','pct','maturity']);
+    var hasScore = rawScore !== null && !isNaN(Number(rawScore));
+    var overall;
+    if (hasScore) {
+      overall = Math.max(1, Math.min(100, Math.round(Number(rawScore))));
+      tier = tierOf(overall); // 显式分数优先，反推真实阶位
+    } else {
+      overall = { low: 55, mid: 67, high: 80 }[tier];
+    }
+
+    // --- 用确定性伪随机生成六维雷达，围绕总分成合理波动 ---
+    compute = function () {
+      var spread = { low: 11, mid: 10, high: 8 }[tier];
+      var seed = hash(code + '|' + tier + '|' + overall);
+      var radar = DIMS.map(function (d, i) {
+        var v = ((seed + Math.imul(i + 1, 2654435761)) >>> 0) % 1000 / 1000;
+        var pct = Math.max(30, Math.min(97, overall + Math.round((v - 0.5) * 2 * spread)));
+        return { key: d.key, label: d.label, color: d.color, pct: pct, tier: tierOf(pct) };
+      });
+      return { radar: radar, overall: overall, tier: tier };
+    };
+    // demo 页没有选类型页，「重新测试」按钮回到正式版
+    restart = function () { location.href = 'index.html'; };
+
+    // --- 渲染 ---
+    selType = t;
+    questions = buildQuestions(t.code);
+    answers = questions.map(function () { return 2; });
+    showResult();
+    document.title = t.code + ' · ' + TIER[tier].stage + ' · 成熟度' + overall + '% · MBTI心智阶位';
+
+    // --- 配置工具 ---
+    var bare = P.get('bare') === '1';
+    var fab = document.getElementById('demoFab');
+    var panel = document.getElementById('demoPanel');
+    if (bare) {
+      fab.style.display = 'none';
+      panel.style.display = 'none';
+    } else {
+      document.getElementById('demoType').innerHTML = TYPES.map(function (x) {
+        return '<option value="' + x.code + '">' + x.code + ' · ' + x.name + '</option>';
+      }).join('');
+      document.getElementById('demoType').value = t.code;
+      document.getElementById('demoStage').value = tier;
+      document.getElementById('demoScore').value = hasScore ? overall : '';
+      document.getElementById('demoTip').innerHTML =
+        '当前：<b>' + t.code + ' · ' + TIER[tier].stage + ' · 成熟度' + overall + '%</b><br>截图时在链接末尾加 <code>&amp;bare=1</code> 隐藏本工具。';
+    }
+  })();
+
+  function demoTogglePanel() {
+    document.getElementById('demoPanel').classList.toggle('open');
+  }
+  function demoApply() {
+    var t = document.getElementById('demoType').value;
+    var s = document.getElementById('demoStage').value;
+    var sc = document.getElementById('demoScore').value.trim();
+    var url = 'demo.html?t=' + encodeURIComponent(t) + '&s=' + s;
+    if (sc !== '') url += '&score=' + encodeURIComponent(sc);
+    if (new URLSearchParams(location.search).get('bare') === '1') url += '&bare=1';
+    location.href = url;
+  }
+  </script>
+</body>
+</html>
